@@ -42,6 +42,34 @@ function isWallClockTime(value) {
   return typeof value === 'string' && wallClockToMs(`2000-01-01T${value}`) !== null;
 }
 
+// Setup-form area value meaning "a new area typed by the user".
+export const NEW_AREA = 'new-area';
+
+function slug(text) {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+// Reuses an existing area with the same name (ignoring case), otherwise adds a new one.
+function resolveArea(state, input) {
+  if (input.areaId !== NEW_AREA) return { state, areaId: input.areaId };
+
+  const name = input.otherArea.trim();
+  const existing = state.areas.find((area) => area.name.toLowerCase() === name.toLowerCase());
+  if (existing) return { state, areaId: existing.id };
+
+  const base = `area-${slug(name) || 'custom'}`;
+  let id = base;
+  let suffix = 2;
+  while (state.areas.some((area) => area.id === id)) {
+    id = `${base}-${suffix}`;
+    suffix += 1;
+  }
+  return { state: { ...state, areas: [...state.areas, { id, name }] }, areaId: id };
+}
+
 // Commute estimate from a resident's home to a party area. Falls back to the home-area
 // estimate for older saved data that has no per-area estimates.
 export function commuteMinutes(resident, areaId) {
@@ -55,6 +83,9 @@ export function validatePartyInput(input = {}, now = Date.now()) {
   const errors = {};
 
   if (!input.areaId) errors.areaId = 'Choose an area.';
+  else if (input.areaId === NEW_AREA && !input.otherArea?.trim()) {
+    errors.otherArea = 'Enter an area name.';
+  }
   if (!input.name || !input.name.trim()) errors.name = 'Enter a party name.';
   if (!input.place || !input.place.trim()) errors.place = 'Enter a place to meet.';
 
@@ -90,9 +121,11 @@ function nextPartyId(state, now) {
 }
 
 export function createParty(state, input, now = Date.now()) {
+  const resolved = resolveArea(state, input);
+  state = resolved.state;
   const party = {
     id: nextPartyId(state, now),
-    areaId: input.areaId,
+    areaId: resolved.areaId,
     name: input.name.trim(),
     place: input.place.trim(),
     startsAt: `${input.date}T${input.time}`,

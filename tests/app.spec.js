@@ -140,7 +140,7 @@ test('allAreasShowsEveryOpenPartyInDateOrder', async ({ page }) => {
   await expect(page.getByRole('article', { name: 'Silent study block' })).toContainText('Estimate: 11 min commute');
 
   await page.getByRole('button', { name: 'Start a Party' }).click();
-  await expect(page.getByLabel('Area', { exact: true }).locator('option')).toHaveCount(3);
+  await expect(page.getByLabel('Area', { exact: true }).locator('option')).toHaveCount(4);
   await expect(page.getByLabel('Area', { exact: true })).toHaveValue('north-block');
 });
 
@@ -156,6 +156,61 @@ test('residentCanJoinPartyInAnotherArea', async ({ page }) => {
   await expect(page.getByRole('list', { name: 'Attendees' })).toContainText('Li');
 });
 
+test('otherAreaInSetupCreatesNewArea', async ({ page }) => {
+  await openLobby(page);
+  await page.getByRole('button', { name: 'Start a Party' }).click();
+
+  await expect(page.getByLabel('New area name')).toBeHidden();
+  await page.getByLabel('Area', { exact: true }).selectOption({ label: 'Other…' });
+  await expect(page.getByLabel('New area name')).toBeVisible();
+  await expect(page.getByLabel('New area name')).toBeFocused();
+
+  await page.getByLabel('Party name').fill('Rooftop hangout');
+  await page.getByLabel('Place to meet').fill('Roof deck');
+  await fillMeetup(page, 120);
+  await page.getByRole('button', { name: 'Create party' }).click();
+  // Like the other required fields, the browser blocks submitting an empty area name.
+  await expect(page.getByRole('heading', { level: 1, name: 'Start a party' })).toBeVisible();
+  expect(await page.getByLabel('New area name').evaluate((input) => input.validity.valueMissing)).toBe(true);
+
+  await page.getByLabel('New area name').fill('West Commons');
+  await page.getByRole('button', { name: 'Create party' }).click();
+
+  await expect(page.getByRole('status')).toContainText('created in West Commons');
+  const card = page.getByRole('article', { name: 'Rooftop hangout' });
+  await expect(card).toContainText('West Commons');
+  await expect(card).toContainText('Estimate: 8 min commute');
+  const areaFilter = page.getByLabel('Area', { exact: true });
+  await expect(areaFilter.locator('option', { hasText: 'West Commons' })).toHaveCount(1);
+  await expect(areaFilter).toHaveValue(/^area-west-commons/);
+
+  await page.getByRole('button', { name: 'Start a Party' }).click();
+  await page.getByLabel('Area', { exact: true }).selectOption({ label: 'Other…' });
+  await page.getByLabel('Area', { exact: true }).selectOption('north-block');
+  await expect(page.getByLabel('New area name')).toBeHidden();
+});
+
+test('otherAreasFilterShowsPartiesOutsideHomeArea', async ({ page }) => {
+  await openLobby(page);
+  const areaFilter = page.getByLabel('Area', { exact: true });
+  await expect(areaFilter.locator('option').last()).toHaveText('Other areas');
+
+  await areaFilter.selectOption('other-areas');
+  await expect(page.getByText('Showing parties outside your home area, North Residence Block.')).toBeVisible();
+  const titles = page.getByRole('region', { name: 'Open parties outside North Residence Block' }).locator('h2');
+  await expect(titles).toHaveText([
+    'Board game night',
+    'Silent study block',
+    'Coffee and flashcards',
+    'End-of-exams karaoke',
+  ]);
+
+  await switchDemoRole(page, 'Marcus');
+  await page.getByLabel('Area', { exact: true }).selectOption('other-areas');
+  await expect(page.getByRole('article', { name: 'Silent study block' })).toHaveCount(0);
+  await expect(page.getByRole('article', { name: 'Study session' })).toBeVisible();
+});
+
 test('partySetupValidatesAndCreatesParty', async ({ page }) => {
   await openLobby(page);
   await page.getByRole('button', { name: 'Start a Party' }).click();
@@ -168,7 +223,7 @@ test('partySetupValidatesAndCreatesParty', async ({ page }) => {
   await expect(page.getByLabel('Place to meet')).toHaveAttribute('required', '');
   await expect(page.getByLabel('Meetup date')).toHaveAttribute('required', '');
   await expect(page.getByLabel('Meetup time')).toHaveAttribute('required', '');
-  await expect(page.getByLabel('Area', { exact: true }).locator('option')).toHaveCount(3);
+  await expect(page.getByLabel('Area', { exact: true }).locator('option')).toHaveCount(4);
 
   await page.getByLabel('Area', { exact: true }).selectOption('east-library');
   await page.getByLabel('Party name').fill('Library meetup');

@@ -1,6 +1,7 @@
 const RESIDENCE_AREA_ID = 'north-block';
-// Lobby filter value that lists parties from every area.
+// Lobby filter values: every area, or every area except the current resident's home area.
 export const ALL_AREAS = 'all';
+export const OTHER_AREAS = 'other-areas';
 
 function pad(value) {
   return String(value).padStart(2, '0');

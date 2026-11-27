@@ -1,4 +1,5 @@
 import {
+  NEW_AREA,
   createParty,
   joinParty,
   updatePartyLifecycle,
@@ -37,6 +38,7 @@ status.setAttribute('role', 'status');
 
 const FIELDS = {
   areaId: 'setup-area',
+  otherArea: 'setup-other-area',
   name: 'setup-name',
   place: 'setup-place',
   date: 'setup-date',
@@ -44,12 +46,13 @@ const FIELDS = {
 };
 const FIELD_BY_CONTROL = {
   area: 'areaId',
+  otherArea: 'otherArea',
   name: 'name',
   place: 'place',
   date: 'date',
   time: 'time',
 };
-const FIELD_ORDER = ['areaId', 'name', 'place', 'date', 'time'];
+const FIELD_ORDER = ['areaId', 'otherArea', 'name', 'place', 'date', 'time'];
 const dirtyFields = new Set();
 
 function render() {
@@ -124,6 +127,7 @@ function refreshLifecycle() {
 function readSetupValues(form) {
   return {
     areaId: form.elements.namedItem('area').value,
+    otherArea: form.elements.namedItem('otherArea').value,
     name: form.elements.namedItem('name').value,
     place: form.elements.namedItem('place').value,
     date: form.elements.namedItem('date').value,
@@ -226,7 +230,17 @@ root.addEventListener('click', (event) => {
 root.addEventListener('change', (event) => {
   const action = event.target.dataset.action;
 
-  if (action === 'filter-area') {
+  if (action === 'setup-area') {
+    // "Other…" reveals the new-area box; hiding it also drops its requirement and error.
+    const form = event.target.form;
+    const field = form.querySelector('.other-area-field');
+    const input = form.querySelector('#setup-other-area');
+    const isNew = event.target.value === NEW_AREA;
+    field.hidden = !isNew;
+    input.required = isNew;
+    if (isNew) input.focus();
+    else setFieldError(form, 'otherArea', '');
+  } else if (action === 'filter-area') {
     state = { ...state, selectedAreaId: event.target.value };
     render();
     root.querySelector('#area-select')?.focus();
@@ -282,8 +296,9 @@ root.addEventListener('submit', (event) => {
   }
 
   const nextState = createParty(state, values);
-  persist({ ...nextState, selectedAreaId: values.areaId });
-  const areaName = state.areas.find((area) => area.id === values.areaId)?.name ?? 'the area';
+  const created = nextState.parties.at(-1);
+  persist({ ...nextState, selectedAreaId: created.areaId });
+  const areaName = state.areas.find((area) => area.id === created.areaId)?.name ?? 'the area';
   notice = `Party "${values.name.trim()}" created in ${areaName}.`;
   advanceGuided(0);
   ui.screen = 'area-lobby';

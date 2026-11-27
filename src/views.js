@@ -1,5 +1,5 @@
-import { ALL_AREAS } from './data.js';
-import { commuteMinutes } from './domain.js';
+import { ALL_AREAS, OTHER_AREAS } from './data.js';
+import { NEW_AREA, commuteMinutes } from './domain.js';
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -27,29 +27,22 @@ function labelledField(id, labelText, control) {
   return wrapper;
 }
 
-function selectArea(state, id, action, { includeAll = false } = {}) {
+// before/after add extra [value, label] options around the real areas.
+function selectArea(state, id, action, { before = [], after = [] } = {}) {
   const select = el('select');
   select.id = id;
   select.name = 'area';
   select.required = true;
   if (action) select.dataset.action = action;
 
-  const known = state.areas.some((area) => area.id === state.selectedAreaId);
-  const selectedId =
-    known || (includeAll && state.selectedAreaId === ALL_AREAS)
-      ? state.selectedAreaId
-      : state.areas[0]?.id;
+  const options = [...before, ...state.areas.map((area) => [area.id, area.name]), ...after];
+  const known = options.some(([value]) => value === state.selectedAreaId);
+  const selectedId = known ? state.selectedAreaId : state.areas[0]?.id;
 
-  if (includeAll) {
-    const option = el('option', null, 'All areas');
-    option.value = ALL_AREAS;
-    option.selected = selectedId === ALL_AREAS;
-    select.append(option);
-  }
-  for (const area of state.areas) {
-    const option = el('option', null, area.name);
-    option.value = area.id;
-    option.selected = area.id === selectedId;
+  for (const [value, label] of options) {
+    const option = el('option', null, label);
+    option.value = value;
+    option.selected = value === selectedId;
     select.append(option);
   }
   return select;
@@ -197,15 +190,22 @@ export function renderAreaLobby(state, ui) {
   fragment.append(heading);
 
   const showAll = state.selectedAreaId === ALL_AREAS;
-  const selectedArea = showAll
-    ? null
-    : (state.areas.find((area) => area.id === state.selectedAreaId) ?? state.areas[0]);
+  const showOther = state.selectedAreaId === OTHER_AREAS;
+  const selectedArea =
+    showAll || showOther
+      ? null
+      : (state.areas.find((area) => area.id === state.selectedAreaId) ?? state.areas[0]);
   const areaNameOf = (id) => state.areas.find((area) => area.id === id)?.name ?? 'Unknown area';
+  const me = state.residents.find((item) => item.id === state.currentResidentId);
+  const homeAreaName = areaNameOf(me?.areaId);
 
   const controls = el('div', 'area-controls');
   const areaLabel = el('label', null, 'Area');
   areaLabel.htmlFor = 'area-select';
-  const areaSelect = selectArea(state, 'area-select', 'filter-area', { includeAll: true });
+  const areaSelect = selectArea(state, 'area-select', 'filter-area', {
+    before: [[ALL_AREAS, 'All areas']],
+    after: [[OTHER_AREAS, 'Other areas']],
+  });
   controls.append(areaLabel, areaSelect);
 
   // Demo-only controls sit behind a small gear so participants are not drawn to them.
@@ -249,23 +249,37 @@ export function renderAreaLobby(state, ui) {
 
   // Wall-clock strings share one fixed format, so text order is time order.
   const parties = state.parties
-    .filter((party) => party.status === 'Open' && (showAll || party.areaId === selectedArea?.id))
+    .filter((party) => {
+      if (party.status !== 'Open') return false;
+      if (showAll) return true;
+      if (showOther) return party.areaId !== me?.areaId;
+      return party.areaId === selectedArea?.id;
+    })
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 
   const list = el('section', 'party-list');
-  list.setAttribute(
-    'aria-label',
-    showAll ? 'Open parties in all areas' : `Open parties in ${selectedArea?.name ?? 'Unknown area'}`,
-  );
+  let listLabel = `Open parties in ${selectedArea?.name ?? 'Unknown area'}`;
+  let emptyText = 'No open parties in this area yet.';
+  if (showAll) {
+    listLabel = 'Open parties in all areas';
+    emptyText = 'No open parties yet.';
+  } else if (showOther) {
+    listLabel = `Open parties outside ${homeAreaName}`;
+    emptyText = `No open parties outside ${homeAreaName} yet.`;
+  }
+  list.setAttribute('aria-label', listLabel);
   if (parties.length === 0) {
-    list.append(
-      el('p', 'empty-state', showAll ? 'No open parties yet.' : 'No open parties in this area yet.'),
-    );
+    list.append(el('p', 'empty-state', emptyText));
   } else {
     for (const party of parties) list.append(renderPartyCard(state, party, areaNameOf(party.areaId)));
   }
 
-  fragment.append(controls, actionButton('start-party', 'Start a Party', 'primary'), list, demoMenu);
+  const listHint = showOther
+    ? el('p', 'demo-hint', `Showing parties outside your home area, ${homeAreaName}.`)
+    : null;
+  fragment.append(controls, actionButton('start-party', 'Start a Party', 'primary'));
+  if (listHint) fragment.append(listHint);
+  fragment.append(list, demoMenu);
   return fragment;
 }
 
@@ -306,8 +320,23 @@ export function renderPartySetup(state, ui) {
   timeInput.name = 'time';
   timeInput.required = true;
 
+  const otherAreaInput = el('input');
+  otherAreaInput.type = 'text';
+  otherAreaInput.name = 'otherArea';
+  otherAreaInput.maxLength = 40;
+  otherAreaInput.autocomplete = 'off';
+  const otherAreaField = labelledField('setup-other-area', 'New area name', otherAreaInput);
+  otherAreaField.classList.add('other-area-field');
+  // Shown only while "Other…" is chosen; main.js toggles it without re-rendering the form.
+  otherAreaField.hidden = true;
+
   form.append(
-    labelledField('setup-area', 'Area', selectArea(state, 'setup-area')),
+    labelledField(
+      'setup-area',
+      'Area',
+      selectArea(state, 'setup-area', 'setup-area', { after: [[NEW_AREA, 'Other…']] }),
+    ),
+    otherAreaField,
     labelledField('setup-name', 'Party name', nameInput),
     labelledField('setup-place', 'Place to meet', placeInput),
     labelledField('setup-date', 'Meetup date', dateInput),

@@ -211,6 +211,31 @@ test('an unjoined party ends only after its startsAt, while a joined party stays
   assert.equal(partyIn(joinedLater, party.id).status, 'Open');
 });
 
+test('createParty with a new area adds it once and reuses names case-insensitively', () => {
+  const seed = createInitialState();
+  const input = inputFor(seed, { areaId: 'new-area', otherArea: '  West Commons ' });
+
+  assert.deepEqual(validatePartyInput({ ...input, otherArea: ' ' }, NOW), {
+    otherArea: 'Enter an area name.',
+  });
+  assert.deepEqual(validatePartyInput(input, NOW), {});
+
+  const first = createParty(seed, input, NOW);
+  const area = first.areas.at(-1);
+  assert.equal(area.name, 'West Commons');
+  assert.equal(area.id, 'area-west-commons');
+  assert.equal(first.parties.at(-1).areaId, area.id);
+  assert.equal(seed.areas.length, 3);
+
+  const again = createParty(first, { ...input, otherArea: 'west commons' }, NOW + 1);
+  assert.equal(again.areas.length, first.areas.length);
+  assert.equal(again.parties.at(-1).areaId, area.id);
+
+  const existing = createParty(seed, { ...input, otherArea: 'student union' }, NOW);
+  assert.equal(existing.areas.length, 3);
+  assert.equal(existing.parties.at(-1).areaId, 'student-union');
+});
+
 test('commute estimates differ by party area and fall back to the home estimate', () => {
   const seed = createInitialState();
   const ada = seed.residents.find((resident) => resident.id === 'resident-ada');
