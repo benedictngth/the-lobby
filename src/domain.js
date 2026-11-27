@@ -164,6 +164,24 @@ export function joinParty(state, partyId, residentId, now = Date.now()) {
   return { state: { ...state, parties }, result: 'joined' };
 }
 
+// Removes a resident from an Open party. If the host leaves, the next attendee becomes host;
+// with nobody left the party has no host but stays open, so others can still join.
+export function leaveParty(state, partyId, residentId) {
+  const party = state.parties.find((item) => item.id === partyId);
+  if (!party || party.status !== OPEN) return { state, result: 'ended' };
+
+  if (!party.attendees.some((attendee) => attendee.residentId === residentId)) {
+    return { state, result: 'not-attending' };
+  }
+
+  const attendees = party.attendees.filter((attendee) => attendee.residentId !== residentId);
+  const hostId = party.hostId === residentId ? (attendees[0]?.residentId ?? null) : party.hostId;
+  const nextParty = { ...party, attendees, hostId };
+  const parties = state.parties.map((item) => (item === party ? nextParty : item));
+
+  return { state: { ...state, parties }, result: 'left' };
+}
+
 export function updateStatus(state, partyId, residentId, status, now = Date.now()) {
   if (!ATTENDEE_STATUSES.includes(status)) return state;
 

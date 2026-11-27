@@ -156,6 +156,40 @@ test('residentCanJoinPartyInAnotherArea', async ({ page }) => {
   await expect(page.getByRole('list', { name: 'Attendees' })).toContainText('Li');
 });
 
+test('attendeeCanLeaveJoinedParty', async ({ page }) => {
+  await openLobby(page);
+  await switchDemoRole(page, 'Li');
+  await openPartyDetails(page, 'Board game night');
+  await page.getByRole('button', { name: 'Join party' }).click();
+  await expect(page.getByRole('button', { name: 'Leave party' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Leave party' }).click();
+
+  await expect(page.getByRole('status')).toContainText('You left "Board game night".');
+  await expect(page.getByRole('heading', { level: 1, name: 'Board game night' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Leave party' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Join party' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Attendees' })).not.toContainText('Li');
+
+  const saved = await page.evaluate(() => {
+    const state = JSON.parse(window.localStorage.getItem('the-lobby-demo-v1'));
+    return state.parties.find((party) => party.id === 'party-seed-board-games');
+  });
+  expect(saved.attendees.map((attendee) => attendee.residentId)).not.toContain('resident-li');
+  expect(saved.status).toBe('Open');
+});
+
+test('hostLeavingPassesHostToNextAttendee', async ({ page }) => {
+  await openLobby(page);
+  await switchDemoRole(page, 'Sam');
+  await openPartyDetails(page, 'Exam cram session');
+  await page.getByRole('button', { name: 'Leave party' }).click();
+
+  const details = page.locator('dl.party-details');
+  await expect(details).toContainText('Jordan');
+  await expect(page.getByRole('button', { name: 'Join party' })).toBeVisible();
+});
+
 test('otherAreaInSetupCreatesNewArea', async ({ page }) => {
   await openLobby(page);
   await page.getByRole('button', { name: 'Start a Party' }).click();

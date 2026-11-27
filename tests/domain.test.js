@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createInitialState } from '../src/data.js';
 import {
   commuteMinutes,
+  leaveParty,
   validatePartyInput,
   createParty,
   joinParty,
@@ -234,6 +235,35 @@ test('createParty with a new area adds it once and reuses names case-insensitive
   const existing = createParty(seed, { ...input, otherArea: 'student union' }, NOW);
   assert.equal(existing.areas.length, 3);
   assert.equal(existing.parties.at(-1).areaId, 'student-union');
+});
+
+test('leaveParty removes the resident, hands host to the next attendee, and keeps the party open', () => {
+  const seed = createInitialState();
+  const party = seed.parties.find((item) => item.id === 'party-seed-exam-cram');
+  assert.equal(party.hostId, 'resident-sam');
+
+  const notAttending = leaveParty(seed, party.id, 'resident-li');
+  assert.equal(notAttending.result, 'not-attending');
+  assert.strictEqual(notAttending.state, seed);
+
+  const hostLeft = leaveParty(seed, party.id, 'resident-sam');
+  assert.equal(hostLeft.result, 'left');
+  const afterHost = partyIn(hostLeft.state, party.id);
+  assert.deepEqual(afterHost.attendees.map((item) => item.residentId), ['resident-jordan']);
+  assert.equal(afterHost.hostId, 'resident-jordan');
+  assert.equal(afterHost.status, 'Open');
+  assert.equal(partyIn(seed, party.id).attendees.length, 2);
+
+  const empty = leaveParty(hostLeft.state, party.id, 'resident-jordan').state;
+  assert.equal(partyIn(empty, party.id).hostId, null);
+  assert.equal(partyIn(empty, party.id).status, 'Open');
+  assert.equal(joinParty(empty, party.id, 'resident-li', NOW).result, 'joined');
+
+  const endedState = {
+    ...seed,
+    parties: seed.parties.map((item) => (item.id === party.id ? { ...item, status: 'Ended' } : item)),
+  };
+  assert.equal(leaveParty(endedState, party.id, 'resident-sam').result, 'ended');
 });
 
 test('commute estimates differ by party area and fall back to the home estimate', () => {

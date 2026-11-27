@@ -380,7 +380,7 @@ export function renderPartyDetails(state, partyId, ui) {
   appendDetail(details, 'Date', meetup.date);
   appendDetail(details, 'Time', meetup.time);
   appendDetail(details, 'Status', statusBadge(party.status));
-  appendDetail(details, 'Host', host?.name ?? 'Unknown resident');
+  appendDetail(details, 'Host', host?.name ?? (party.hostId ? 'Unknown resident' : 'No host'));
   fragment.append(details);
 
   if (party.status === 'Ended') {
@@ -409,7 +409,7 @@ export function renderPartyDetails(state, partyId, ui) {
       button.dataset.status = value;
       controls.append(button);
     }
-    fragment.append(controls);
+    fragment.append(controls, actionButton('leave-party', 'Leave party', 'danger'));
   }
 
   const list = el('ul', 'attendee-list');

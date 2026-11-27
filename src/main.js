@@ -2,6 +2,7 @@ import {
   NEW_AREA,
   createParty,
   joinParty,
+  leaveParty,
   updatePartyLifecycle,
   updateStatus,
   validatePartyInput,
@@ -206,6 +207,26 @@ root.addEventListener('click', (event) => {
 
     advanceLifecycle();
     if (result === 'joined') advanceGuided(2);
+    render();
+    root.querySelector('h1')?.focus();
+  } else if (action === 'leave-party') {
+    const party = state.parties.find((item) => item.id === ui.activePartyId);
+    const { state: nextState, result } = leaveParty(
+      state,
+      ui.activePartyId,
+      state.currentResidentId,
+    );
+
+    if (result === 'left') {
+      persist(nextState);
+      notice = `You left "${party.name}". You can join again any time while it's open.`;
+    } else if (result === 'not-attending') {
+      notice = 'You are not attending this party.';
+    } else {
+      notice = 'This party has ended.';
+    }
+
+    advanceLifecycle();
     render();
     root.querySelector('h1')?.focus();
   } else if (action === 'set-status') {
