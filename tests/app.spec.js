@@ -53,7 +53,7 @@ async function openLobby(page) {
 
 async function createPartyThroughUi(page, { areaId, name, place, startsInMinutes = 60 }) {
   await page.getByRole('button', { name: 'Start a Party' }).click();
-  await page.getByLabel('Area').selectOption(areaId);
+  await page.getByLabel('Area', { exact: true }).selectOption(areaId);
   await page.getByLabel('Party name').fill(name);
   await page.getByLabel('Place to meet').fill(place);
   const meetup = await fillMeetup(page, startsInMinutes);
@@ -62,7 +62,7 @@ async function createPartyThroughUi(page, { areaId, name, place, startsInMinutes
 
 async function openDemoSettings(page) {
   const role = page.getByLabel('Demo role');
-  if (!(await role.isVisible())) await page.getByText('Demo settings').click();
+  if (!(await role.isVisible())) await page.locator('summary.demo-menu-toggle').click();
 }
 
 async function switchDemoRole(page, name) {
@@ -89,7 +89,8 @@ test('exploreModeShowsAreaParties', async ({ page }) => {
   await openLobby(page);
 
   await expect(page.getByRole('heading', { level: 1, name: 'Area lobby' })).toBeVisible();
-  await expect(page.getByLabel('Area')).toHaveValue('north-block');
+  await expect(page.getByLabel('Area', { exact: true })).toHaveValue('all');
+  await expect(page.getByLabel('Demo role')).toBeHidden();
 
   const card = page.getByRole('article', { name: 'Study session' });
   await expect(card).toBeVisible();
@@ -102,11 +103,11 @@ test('exploreModeShowsAreaParties', async ({ page }) => {
   await expect(card).toContainText('1 attendee');
   await expect(card).toContainText('Estimate: 8 min commute');
 
-  await page.getByLabel('Area').selectOption('student-union');
+  await page.getByLabel('Area', { exact: true }).selectOption('student-union');
   await expect(page.getByRole('article', { name: 'Study session' })).toHaveCount(0);
   await expect(page.getByRole('article', { name: 'Board game night' })).toBeVisible();
 
-  await page.getByLabel('Area').selectOption('north-block');
+  await page.getByLabel('Area', { exact: true }).selectOption('north-block');
   await expect(page.getByRole('article', { name: 'Study session' })).toBeVisible();
   await expect(page.getByRole('article', { name: 'Board game night' })).toHaveCount(0);
 
@@ -117,8 +118,8 @@ test('exploreModeShowsAreaParties', async ({ page }) => {
 test('allAreasShowsEveryOpenPartyInDateOrder', async ({ page }) => {
   await openLobby(page);
 
-  await expect(page.getByLabel('Area').locator('option').first()).toHaveText('All areas');
-  await page.getByLabel('Area').selectOption('all');
+  await expect(page.getByLabel('Area', { exact: true }).locator('option').first()).toHaveText('All areas');
+  await page.getByLabel('Area', { exact: true }).selectOption('all');
 
   const list = page.getByRole('region', { name: 'Open parties in all areas' });
   const titles = list.getByRole('article').locator('h2');
@@ -136,8 +137,8 @@ test('allAreasShowsEveryOpenPartyInDateOrder', async ({ page }) => {
   await expect(page.getByRole('article', { name: 'Silent study block' })).toContainText('East Library');
 
   await page.getByRole('button', { name: 'Start a Party' }).click();
-  await expect(page.getByLabel('Area').locator('option')).toHaveCount(3);
-  await expect(page.getByLabel('Area')).toHaveValue('north-block');
+  await expect(page.getByLabel('Area', { exact: true }).locator('option')).toHaveCount(3);
+  await expect(page.getByLabel('Area', { exact: true })).toHaveValue('north-block');
 });
 
 test('partySetupValidatesAndCreatesParty', async ({ page }) => {
@@ -147,14 +148,14 @@ test('partySetupValidatesAndCreatesParty', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Start a party' })).toBeVisible();
   await expect(page.getByRole('form', { name: 'Start a party' })).toBeVisible();
 
-  await expect(page.getByLabel('Area')).toHaveAttribute('required', '');
+  await expect(page.getByLabel('Area', { exact: true })).toHaveAttribute('required', '');
   await expect(page.getByLabel('Party name')).toHaveAttribute('required', '');
   await expect(page.getByLabel('Place to meet')).toHaveAttribute('required', '');
   await expect(page.getByLabel('Meetup date')).toHaveAttribute('required', '');
   await expect(page.getByLabel('Meetup time')).toHaveAttribute('required', '');
-  await expect(page.getByLabel('Area').locator('option')).toHaveCount(3);
+  await expect(page.getByLabel('Area', { exact: true }).locator('option')).toHaveCount(3);
 
-  await page.getByLabel('Area').selectOption('east-library');
+  await page.getByLabel('Area', { exact: true }).selectOption('east-library');
   await page.getByLabel('Party name').fill('Library meetup');
   await page.getByLabel('Place to meet').fill('Library steps');
   const pastMeetup = await fillMeetup(page, -60);
@@ -171,7 +172,7 @@ test('partySetupValidatesAndCreatesParty', async ({ page }) => {
   );
   await expect(page.getByLabel('Meetup time')).toBeFocused();
   await expect(page.getByLabel('Meetup date')).not.toHaveAttribute('aria-invalid', 'true');
-  await expect(page.getByLabel('Area')).toHaveValue('east-library');
+  await expect(page.getByLabel('Area', { exact: true })).toHaveValue('east-library');
   await expect(page.getByLabel('Party name')).toHaveValue('Library meetup');
   await expect(page.getByLabel('Place to meet')).toHaveValue('Library steps');
   await expect(page.getByLabel('Meetup date')).toHaveValue(pastMeetup.date);
@@ -209,7 +210,7 @@ test('partySetupValidatesAndCreatesParty', async ({ page }) => {
 test('editingDateClearsStaleTimeError', async ({ page }) => {
   await openLobby(page);
   await page.getByRole('button', { name: 'Start a Party' }).click();
-  await page.getByLabel('Area').selectOption('east-library');
+  await page.getByLabel('Area', { exact: true }).selectOption('east-library');
   await page.getByLabel('Party name').fill('Library meetup');
   await page.getByLabel('Place to meet').fill('Library steps');
   const pastMeetup = await fillMeetup(page, -60);
@@ -255,13 +256,13 @@ test('persistsPartyAfterReload', async ({ page }) => {
   await page.reload();
   await page.getByRole('button', { name: 'Explore freely' }).click();
 
-  await expect(page.getByLabel('Area')).toHaveValue('student-union');
+  await expect(page.getByLabel('Area', { exact: true })).toHaveValue('student-union');
   const card = page.getByRole('article', { name: 'Reload proof' });
   await expect(card).toBeVisible();
   await expect(card).toContainText('Open');
   await expect(card).toContainText('Union steps');
 
-  await page.getByLabel('Area').selectOption('north-block');
+  await page.getByLabel('Area', { exact: true }).selectOption('north-block');
   await expect(page.getByRole('article', { name: 'Reload proof' })).toHaveCount(0);
 });
 
@@ -591,7 +592,8 @@ test('resetRestoresSeedState', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Explore freely' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Explore freely' }).click();
-  await expect(page.getByLabel('Area')).toHaveValue('north-block');
+  await expect(page.getByLabel('Area', { exact: true })).toHaveValue('all');
+  await expect(page.getByLabel('Demo role')).toBeHidden();
   await expect(page.getByLabel('Demo role')).toHaveValue('resident-ada');
   await expect(page.getByRole('article', { name: 'Study session' })).toBeVisible();
   await expect(page.getByRole('article', { name: 'Temporary meetup' })).toHaveCount(0);
@@ -604,7 +606,7 @@ test('resetRestoresSeedState', async ({ page }) => {
   expect(names).toContain('Exam cram session');
   expect(names).not.toContain('Temporary meetup');
   expect(saved.currentResidentId).toBe('resident-ada');
-  expect(saved.selectedAreaId).toBe('north-block');
+  expect(saved.selectedAreaId).toBe('all');
 });
 
 test('@a11y demo start', async ({ page }) => {
@@ -621,7 +623,7 @@ test('@a11y area lobby', async ({ page }) => {
 test('@a11y setup with errors', async ({ page }) => {
   await openLobby(page);
   await page.getByRole('button', { name: 'Start a Party' }).click();
-  await page.getByLabel('Area').selectOption('east-library');
+  await page.getByLabel('Area', { exact: true }).selectOption('east-library');
   await page.getByLabel('Party name').fill('Library meetup');
   await page.getByLabel('Place to meet').fill('Library steps');
   await fillMeetup(page, -60);

@@ -53,6 +53,10 @@ const FIELD_ORDER = ['areaId', 'name', 'place', 'date', 'time'];
 const dirtyFields = new Set();
 
 function render() {
+  // Read the live menu state (the toggle event fires too late) so a re-render keeps it as left.
+  const menu = root.querySelector('details.demo-menu');
+  if (menu) ui.demoOpen = menu.open;
+
   let fragment;
   if (ui.screen === 'area-lobby') fragment = renderAreaLobby(state, ui);
   else if (ui.screen === 'party-setup') fragment = renderPartySetup(state, ui);
@@ -164,6 +168,7 @@ root.addEventListener('click', (event) => {
     ui.activePartyId = null;
     ui.guidedStep = 0;
     ui.demoOpen = false;
+    root.querySelector('details.demo-menu')?.removeAttribute('open');
     render();
   } else if (action === 'start-party') {
     notice = '';
@@ -236,16 +241,6 @@ root.addEventListener('change', (event) => {
     root.querySelector('#role-select')?.focus();
   }
 });
-
-// Remembers whether the demo settings menu is open, so a re-render keeps it as the user left it.
-// toggle does not bubble, so listen in the capture phase.
-root.addEventListener(
-  'toggle',
-  (event) => {
-    if (event.target.matches?.('details.demo-menu')) ui.demoOpen = event.target.open;
-  },
-  true,
-);
 
 root.addEventListener('input', (event) => {
   const form = event.target.closest('form[data-form="party-setup"]');
