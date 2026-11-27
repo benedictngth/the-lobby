@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { createInitialState } from '../src/data.js';
 import {
+  commuteMinutes,
   validatePartyInput,
   createParty,
   joinParty,
@@ -96,7 +97,7 @@ test('createParty adds an Open party with its host marked In and keeps existing 
   assert.equal(new Set(next.parties.map((item) => item.id)).size, next.parties.length);
 });
 
-test('joinParty allows one eligible resident and refuses duplicates, other areas, and ended parties', () => {
+test('joinParty allows residents from any area and refuses duplicates, unknown residents, and ended parties', () => {
   const seed = createInitialState();
   const created = createParty(seed, inputFor(seed), NOW);
   const party = created.parties.at(-1);
@@ -116,9 +117,13 @@ test('joinParty allows one eligible resident and refuses duplicates, other areas
 
   const otherAreaParty = { ...party, id: 'party-other-area', areaId: 'student-union' };
   const otherAreaState = { ...created, parties: [...created.parties, otherAreaParty] };
-  const wrongArea = joinParty(otherAreaState, otherAreaParty.id, guest.id, NOW);
-  assert.equal(wrongArea.result, 'wrong-area');
-  assert.strictEqual(wrongArea.state, otherAreaState);
+  const otherArea = joinParty(otherAreaState, otherAreaParty.id, guest.id, NOW);
+  assert.equal(otherArea.result, 'joined');
+  assert.ok(attendeeIn(otherArea.state, otherAreaParty.id, guest.id));
+
+  const unknown = joinParty(created, party.id, 'resident-nobody', NOW);
+  assert.equal(unknown.result, 'unknown-resident');
+  assert.strictEqual(unknown.state, created);
 
   const endedParty = { ...party, id: 'party-ended', status: 'Ended' };
   const endedState = { ...created, parties: [...created.parties, endedParty] };
@@ -204,6 +209,23 @@ test('an unjoined party ends only after its startsAt, while a joined party stays
   const joined = joinParty(created, party.id, guest.id, NOW).state;
   const joinedLater = updatePartyLifecycle(joined, new Date(2026, 10, 17, 21, 0).getTime());
   assert.equal(partyIn(joinedLater, party.id).status, 'Open');
+});
+
+test('commute estimates differ by party area and fall back to the home estimate', () => {
+  const seed = createInitialState();
+  const ada = seed.residents.find((resident) => resident.id === 'resident-ada');
+
+  assert.equal(commuteMinutes(ada, 'north-block'), 8);
+  assert.equal(commuteMinutes(ada, 'student-union'), 14);
+  assert.equal(commuteMinutes(ada, 'east-library'), 11);
+  assert.equal(commuteMinutes({ etaMinutes: 6 }, 'student-union'), 6);
+  assert.equal(commuteMinutes(undefined, 'north-block'), null);
+
+  const li = seed.residents.find((resident) => resident.id === 'resident-li');
+  const union = seed.parties.find((party) => party.id === 'party-seed-board-games');
+  const joined = joinParty(seed, union.id, li.id, NOW).state;
+  const onTheWay = updateStatus(joined, union.id, li.id, 'On the way', NOW);
+  assert.equal(attendeeIn(onTheWay, union.id, li.id).etaMinutes, 18);
 });
 
 test('seed data is fresh and independent on every call', () => {

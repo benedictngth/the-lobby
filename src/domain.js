@@ -42,6 +42,15 @@ function isWallClockTime(value) {
   return typeof value === 'string' && wallClockToMs(`2000-01-01T${value}`) !== null;
 }
 
+// Commute estimate from a resident's home to a party area. Falls back to the home-area
+// estimate for older saved data that has no per-area estimates.
+export function commuteMinutes(resident, areaId) {
+  if (!resident) return null;
+  const perArea = resident.etaByArea?.[areaId];
+  if (Number.isFinite(perArea)) return perArea;
+  return Number.isFinite(resident.etaMinutes) ? resident.etaMinutes : null;
+}
+
 export function validatePartyInput(input = {}, now = Date.now()) {
   const errors = {};
 
@@ -104,9 +113,9 @@ export function joinParty(state, partyId, residentId, now = Date.now()) {
     return { state, result: 'ended' };
   }
 
-  const resident = state.residents.find((item) => item.id === residentId);
-  if (!resident || resident.areaId !== party.areaId) {
-    return { state, result: 'wrong-area' };
+  // Any known resident can join a party in any area.
+  if (!state.residents.some((item) => item.id === residentId)) {
+    return { state, result: 'unknown-resident' };
   }
 
   if (party.attendees.some((attendee) => attendee.residentId === residentId)) {
@@ -134,9 +143,8 @@ export function updateStatus(state, partyId, residentId, status, now = Date.now(
   const nextAttendee = { residentId, status };
   if (status === 'On the way') {
     const resident = state.residents.find((item) => item.id === residentId);
-    if (resident && Number.isFinite(resident.etaMinutes)) {
-      nextAttendee.etaMinutes = resident.etaMinutes;
-    }
+    const eta = commuteMinutes(resident, party.areaId);
+    if (eta !== null) nextAttendee.etaMinutes = eta;
   }
 
   const nextParty = {

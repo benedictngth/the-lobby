@@ -1,4 +1,5 @@
 import { ALL_AREAS } from './data.js';
+import { commuteMinutes } from './domain.js';
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -102,8 +103,9 @@ function renderPartyCard(state, party, areaName) {
   );
 
   const resident = state.residents.find((item) => item.id === state.currentResidentId);
-  const estimate = Number.isFinite(resident?.etaMinutes)
-    ? `Estimate: ${resident.etaMinutes} min commute`
+  const eta = commuteMinutes(resident, party.areaId);
+  const estimate = eta !== null
+    ? `Estimate: ${eta} min commute`
     : 'Estimate unavailable';
 
   const open = actionButton('open-party', 'View details');
@@ -356,17 +358,10 @@ export function renderPartyDetails(state, partyId, ui) {
     fragment.append(el('p', 'party-ended', 'This party has ended.'));
   } else if (attendee) {
     fragment.append(el('p', null, "You're attending this party."));
-  } else if (!resident || resident.areaId !== party.areaId) {
-    fragment.append(
-      el(
-        'p',
-        'party-outside-area',
-        `This party is in ${areaName}, outside your area, so you can't join it.`,
-      ),
-    );
   } else {
-    const estimate = Number.isFinite(resident.etaMinutes)
-      ? `Estimate: ${resident.etaMinutes} min commute from ${areaName}`
+    const eta = commuteMinutes(resident, party.areaId);
+    const estimate = eta !== null
+      ? `Estimate: ${eta} min commute to ${areaName}`
       : 'Estimate unavailable';
     fragment.append(el('p', 'party-estimate', estimate));
 

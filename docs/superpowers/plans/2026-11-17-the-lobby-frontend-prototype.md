@@ -79,7 +79,7 @@ export function renderGuidedPrompt(ui); // returns a DocumentFragment
 export function mountApp(root); // installs delegated events and renders initial screen
 ```
 
-Represent `State` as `{ areas, residents, parties, selectedAreaId, currentResidentId }`. Represent a party with `id`, `areaId`, `name`, `place`, `startsAt`, `status`, `hostId`, and `attendees`. Each attendee has `residentId`, `status`, and optional `etaMinutes`. `joinParty` returns `result` as `joined`, `already-joined`, `wrong-area`, or `ended`. Persist the domain data under `the-lobby-demo-v1`; keep `screen`, `mode`, `activePartyId`, and `guidedStep` in a separate `ui` object.
+Represent `State` as `{ areas, residents, parties, selectedAreaId, currentResidentId }`. Represent a party with `id`, `areaId`, `name`, `place`, `startsAt`, `status`, `hostId`, and `attendees`. Each attendee has `residentId`, `status`, and optional `etaMinutes`. `joinParty` returns `result` as `joined`, `already-joined`, `unknown-resident`, or `ended`. Persist the domain data under `the-lobby-demo-v1`; keep `screen`, `mode`, `activePartyId`, and `guidedStep` in a separate `ui` object.
 
 ## Tasks
 
@@ -106,7 +106,7 @@ Represent `State` as `{ areas, residents, parties, selectedAreaId, currentReside
 - [ ] Create deterministic sample areas (including a residence block), two residents in the area, one or more active parties, and fixed commute estimates. `createInitialState()` returns fresh objects so tests cannot mutate a shared seed.
 - [ ] Implement `validatePartyInput(input, now)` to return field-keyed messages for missing area/name/place, malformed time, and a meetup time that is not in the future. Preserve the `datetime-local` wall-clock string; compare it against local time without converting it through `toISOString()` or UTC.
 - [ ] Implement `createParty(state, input, now)` to add an Open party, add its host with **In** status, and preserve all existing parties.
-- [ ] Implement `joinParty(state, partyId, residentId, now)` with outcomes `joined`, `already-joined`, `wrong-area`, or `ended`. Only an eligible resident can join an Open party; duplicate and ended-party attempts do not mutate state.
+- [ ] Implement `joinParty(state, partyId, residentId, now)` with outcomes `joined`, `already-joined`, `unknown-resident`, or `ended`. Any known resident can join an Open party in any area; duplicate and ended-party attempts do not mutate state.
 - [ ] Implement `updateStatus(state, partyId, residentId, status, now)` for **In**, **On the way**, and **Here**. Set the resident's seeded ETA only for **On the way**.
 - [ ] Implement `updatePartyLifecycle(state, now)` to end a party when at least one guest joined and every attendee is **Here**, or when an unjoined party's `startsAt` has passed.
 - [ ] Run `npm run test:unit` again. Expected: all domain cases pass.

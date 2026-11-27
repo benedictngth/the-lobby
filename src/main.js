@@ -194,8 +194,8 @@ root.addEventListener('click', (event) => {
       notice = `You joined "${party.name}".`;
     } else if (result === 'already-joined') {
       notice = 'You are already attending this party.';
-    } else if (result === 'wrong-area') {
-      notice = "This party is outside your area, so you can't join it.";
+    } else if (result === 'unknown-resident') {
+      notice = 'Choose a demo role before joining.';
     } else {
       notice = 'This party has ended.';
     }

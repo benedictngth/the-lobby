@@ -135,10 +135,25 @@ test('allAreasShowsEveryOpenPartyInDateOrder', async ({ page }) => {
   ]);
   await expect(page.getByRole('article', { name: 'Board game night' })).toContainText('Student Union');
   await expect(page.getByRole('article', { name: 'Silent study block' })).toContainText('East Library');
+  await expect(page.getByRole('article', { name: 'Study session' })).toContainText('Estimate: 8 min commute');
+  await expect(page.getByRole('article', { name: 'Board game night' })).toContainText('Estimate: 14 min commute');
+  await expect(page.getByRole('article', { name: 'Silent study block' })).toContainText('Estimate: 11 min commute');
 
   await page.getByRole('button', { name: 'Start a Party' }).click();
   await expect(page.getByLabel('Area', { exact: true }).locator('option')).toHaveCount(3);
   await expect(page.getByLabel('Area', { exact: true })).toHaveValue('north-block');
+});
+
+test('residentCanJoinPartyInAnotherArea', async ({ page }) => {
+  await openLobby(page);
+  await switchDemoRole(page, 'Li');
+
+  await openPartyDetails(page, 'Board game night');
+  await expect(page.getByText('Estimate: 18 min commute to Student Union')).toBeVisible();
+  await page.getByRole('button', { name: 'Join party' }).click();
+
+  await expect(page.getByRole('status')).toContainText('You joined "Board game night".');
+  await expect(page.getByRole('list', { name: 'Attendees' })).toContainText('Li');
 });
 
 test('partySetupValidatesAndCreatesParty', async ({ page }) => {
@@ -300,7 +315,7 @@ test('residentCanJoinAndSeeEta', async ({ page }) => {
   await openPartyDetails(page, 'Study session');
   await expect(page.getByRole('heading', { level: 1, name: 'Study session' })).toBeVisible();
   await expect(
-    page.getByText('Estimate: 12 min commute from North Residence Block'),
+    page.getByText('Estimate: 12 min commute to North Residence Block'),
   ).toBeVisible();
 
   await page.getByRole('button', { name: 'Join party' }).click();

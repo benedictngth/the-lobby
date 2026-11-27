@@ -15,6 +15,10 @@ function wallClockIn(minutes, now) {
   ].join('T');
 }
 
+function resident(id, name, areaId, etaMinutes, etaByArea) {
+  return { id, name, areaId, etaMinutes, etaByArea };
+}
+
 function seedParty(id, areaId, name, place, startsAt, hostId, guestIds = []) {
   return {
     id,
@@ -43,18 +47,36 @@ export function createInitialState() {
         name: 'Ada',
         areaId: RESIDENCE_AREA_ID,
         etaMinutes: 8,
+        // Commute to parties in other areas; etaMinutes is the home-area commute.
+        etaByArea: { 'student-union': 14, 'east-library': 11 },
       },
       {
         id: 'resident-li',
         name: 'Li',
         areaId: RESIDENCE_AREA_ID,
         etaMinutes: 12,
+        etaByArea: { 'student-union': 18, 'east-library': 15 },
       },
-      { id: 'resident-sam', name: 'Sam', areaId: RESIDENCE_AREA_ID, etaMinutes: 5 },
-      { id: 'resident-jordan', name: 'Jordan', areaId: RESIDENCE_AREA_ID, etaMinutes: 10 },
-      { id: 'resident-priya', name: 'Priya', areaId: 'student-union', etaMinutes: 15 },
-      { id: 'resident-noah', name: 'Noah', areaId: 'student-union', etaMinutes: 7 },
-      { id: 'resident-marcus', name: 'Marcus', areaId: 'east-library', etaMinutes: 9 },
+      resident('resident-sam', 'Sam', RESIDENCE_AREA_ID, 5, {
+        'student-union': 12,
+        'east-library': 9,
+      }),
+      resident('resident-jordan', 'Jordan', RESIDENCE_AREA_ID, 10, {
+        'student-union': 16,
+        'east-library': 13,
+      }),
+      resident('resident-priya', 'Priya', 'student-union', 4, {
+        [RESIDENCE_AREA_ID]: 13,
+        'east-library': 9,
+      }),
+      resident('resident-noah', 'Noah', 'student-union', 7, {
+        [RESIDENCE_AREA_ID]: 15,
+        'east-library': 10,
+      }),
+      resident('resident-marcus', 'Marcus', 'east-library', 3, {
+        [RESIDENCE_AREA_ID]: 12,
+        'student-union': 8,
+      }),
     ],
     parties: [
       {
