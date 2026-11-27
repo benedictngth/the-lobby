@@ -1,3 +1,5 @@
+import { ALL_AREAS } from './data.js';
+
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -24,14 +26,25 @@ function labelledField(id, labelText, control) {
   return wrapper;
 }
 
-function selectArea(state, id, action) {
+function selectArea(state, id, action, { includeAll = false } = {}) {
   const select = el('select');
   select.id = id;
   select.name = 'area';
   select.required = true;
   if (action) select.dataset.action = action;
 
-  const selectedId = state.selectedAreaId ?? state.areas[0]?.id;
+  const known = state.areas.some((area) => area.id === state.selectedAreaId);
+  const selectedId =
+    known || (includeAll && state.selectedAreaId === ALL_AREAS)
+      ? state.selectedAreaId
+      : state.areas[0]?.id;
+
+  if (includeAll) {
+    const option = el('option', null, 'All areas');
+    option.value = ALL_AREAS;
+    option.selected = selectedId === ALL_AREAS;
+    select.append(option);
+  }
   for (const area of state.areas) {
     const option = el('option', null, area.name);
     option.value = area.id;
@@ -100,10 +113,29 @@ function renderPartyCard(state, party, areaName) {
   return article;
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function gearIcon() {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '20');
+  svg.setAttribute('height', '20');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('fill', 'currentColor');
+  path.setAttribute(
+    'd',
+    'M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2.5h-3.8a.5.5 0 0 0-.49.42l-.36 2.54c-.59.24-1.13.56-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.98a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.5.38 1.04.7 1.63.94l.36 2.54a.5.5 0 0 0 .49.42h3.8a.5.5 0 0 0 .49-.42l.36-2.54c.59-.24 1.13-.56 1.63-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z',
+  );
+  svg.append(path);
+  return svg;
+}
+
 // shortcut: the persistence step is instructional only because the in-memory `ui` cannot survive a reload; upgrade when walkthrough progress must resume after refresh.
 export const GUIDED_STEPS = [
   'Start a party: choose an area, name, place, and future time, then create it.',
-  'Switch the demo role to Li to act as another resident.',
+  'Open the demo settings (gear icon, top right) and switch the demo role to Li to act as another resident.',
   'Open the party you created and join it.',
   'Check persistence: the party and your join are saved in this browser, so they survive a refresh.',
   'From the party page, set your status to On the way.',
@@ -158,22 +190,28 @@ export function renderDemoStart() {
 
 export function renderAreaLobby(state, ui) {
   const fragment = document.createDocumentFragment();
-  const heading = el('h1', null, 'Area lobby');
+  const heading = el('h1', 'lobby-heading', 'Area lobby');
   heading.tabIndex = -1;
   fragment.append(heading);
 
-  const selectedArea =
-    state.areas.find((area) => area.id === state.selectedAreaId) ?? state.areas[0];
-  const areaId = selectedArea?.id ?? '';
-  const areaName = selectedArea?.name ?? 'Unknown area';
+  const showAll = state.selectedAreaId === ALL_AREAS;
+  const selectedArea = showAll
+    ? null
+    : (state.areas.find((area) => area.id === state.selectedAreaId) ?? state.areas[0]);
+  const areaNameOf = (id) => state.areas.find((area) => area.id === id)?.name ?? 'Unknown area';
 
   const controls = el('div', 'area-controls');
   const areaLabel = el('label', null, 'Area');
   areaLabel.htmlFor = 'area-select';
-  const areaSelect = selectArea(state, 'area-select', 'filter-area');
+  const areaSelect = selectArea(state, 'area-select', 'filter-area', { includeAll: true });
   controls.append(areaLabel, areaSelect);
 
-  // Demo-only control: switching who you are must not touch the party data.
+  // Demo-only controls sit behind a small gear so participants are not drawn to them.
+  // Switching who you are must not touch the party data.
+  const demoMenu = el('details', 'demo-menu');
+  demoMenu.open = Boolean(ui?.demoOpen);
+  const summary = el('summary', 'demo-menu-toggle');
+  summary.append(gearIcon(), el('span', 'visually-hidden', 'Demo settings'));
   const demoControls = el('div', 'demo-controls');
   const roleLabel = el('label', null, 'Demo role');
   roleLabel.htmlFor = 'role-select';
@@ -205,20 +243,27 @@ export function renderAreaLobby(state, ui) {
   resetHint.id = 'reset-hint';
 
   demoControls.append(roleLabel, roleSelect, roleHint, reset, resetHint);
+  demoMenu.append(summary, demoControls);
 
-  const parties = state.parties.filter(
-    (party) => party.areaId === areaId && party.status === 'Open',
-  );
+  // Wall-clock strings share one fixed format, so text order is time order.
+  const parties = state.parties
+    .filter((party) => party.status === 'Open' && (showAll || party.areaId === selectedArea?.id))
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 
   const list = el('section', 'party-list');
-  list.setAttribute('aria-label', `Open parties in ${areaName}`);
+  list.setAttribute(
+    'aria-label',
+    showAll ? 'Open parties in all areas' : `Open parties in ${selectedArea?.name ?? 'Unknown area'}`,
+  );
   if (parties.length === 0) {
-    list.append(el('p', 'empty-state', 'No open parties in this area yet.'));
+    list.append(
+      el('p', 'empty-state', showAll ? 'No open parties yet.' : 'No open parties in this area yet.'),
+    );
   } else {
-    for (const party of parties) list.append(renderPartyCard(state, party, areaName));
+    for (const party of parties) list.append(renderPartyCard(state, party, areaNameOf(party.areaId)));
   }
 
-  fragment.append(controls, demoControls, actionButton('start-party', 'Start a Party', 'primary'), list);
+  fragment.append(controls, actionButton('start-party', 'Start a Party', 'primary'), list, demoMenu);
   return fragment;
 }
 

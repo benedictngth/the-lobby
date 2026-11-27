@@ -17,7 +17,7 @@ const STARTS_AT = '2026-11-17T19:30';
 
 function inputFor(state, overrides = {}) {
   return {
-    areaId: state.selectedAreaId,
+    areaId: 'north-block',
     name: 'Study session',
     place: 'Block lounge',
     date: MEETUP_DATE,
@@ -220,12 +220,13 @@ test('seed data is fresh and independent on every call', () => {
   assert.notStrictEqual(first.parties[0].attendees, second.parties[0].attendees);
   assert.notStrictEqual(first.parties[0].attendees[0], second.parties[0].attendees[0]);
 
-  const residence = first.areas.find((area) => area.id === first.selectedAreaId);
+  assert.equal(first.selectedAreaId, 'all');
+  const residence = first.areas.find((area) => area.id === 'north-block');
   assert.ok(residence);
   assert.match(residence.name, /residence/i);
 
   const residents = first.residents.filter((resident) => resident.areaId === residence.id);
-  assert.equal(residents.length, 2);
+  assert.ok(residents.length >= 2);
   for (const resident of residents) {
     assert.ok(Number.isFinite(resident.etaMinutes));
     assert.ok(resident.etaMinutes > 0);

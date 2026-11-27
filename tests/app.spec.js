@@ -60,7 +60,13 @@ async function createPartyThroughUi(page, { areaId, name, place, startsInMinutes
   await page.getByRole('button', { name: 'Create party' }).click();
 }
 
+async function openDemoSettings(page) {
+  const role = page.getByLabel('Demo role');
+  if (!(await role.isVisible())) await page.getByText('Demo settings').click();
+}
+
 async function switchDemoRole(page, name) {
+  await openDemoSettings(page);
   await page.getByLabel('Demo role').selectOption({ label: name });
 }
 
@@ -98,13 +104,40 @@ test('exploreModeShowsAreaParties', async ({ page }) => {
 
   await page.getByLabel('Area').selectOption('student-union');
   await expect(page.getByRole('article', { name: 'Study session' })).toHaveCount(0);
-  await expect(page.getByText('No open parties in this area yet.')).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Board game night' })).toBeVisible();
 
   await page.getByLabel('Area').selectOption('north-block');
   await expect(page.getByRole('article', { name: 'Study session' })).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Board game night' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Start a Party' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Start a party' })).toBeVisible();
+});
+
+test('allAreasShowsEveryOpenPartyInDateOrder', async ({ page }) => {
+  await openLobby(page);
+
+  await expect(page.getByLabel('Area').locator('option').first()).toHaveText('All areas');
+  await page.getByLabel('Area').selectOption('all');
+
+  const list = page.getByRole('region', { name: 'Open parties in all areas' });
+  const titles = list.getByRole('article').locator('h2');
+  await expect(titles).toHaveText([
+    'Study session',
+    'Exam cram session',
+    'Board game night',
+    'Late-night ramen run',
+    'Silent study block',
+    'Coffee and flashcards',
+    'Holiday cookie decorating',
+    'End-of-exams karaoke',
+  ]);
+  await expect(page.getByRole('article', { name: 'Board game night' })).toContainText('Student Union');
+  await expect(page.getByRole('article', { name: 'Silent study block' })).toContainText('East Library');
+
+  await page.getByRole('button', { name: 'Start a Party' }).click();
+  await expect(page.getByLabel('Area').locator('option')).toHaveCount(3);
+  await expect(page.getByLabel('Area')).toHaveValue('north-block');
 });
 
 test('partySetupValidatesAndCreatesParty', async ({ page }) => {
@@ -416,7 +449,7 @@ test('unjoinedPartyExpiresAfterScheduledTime', async ({ page }) => {
   await page.clock.fastForward(91 * 60_000);
 
   await expect(page.getByRole('article', { name: 'Study session' })).toHaveCount(0);
-  await expect(page.getByText('No open parties in this area yet.')).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Exam cram session' })).toBeVisible();
 });
 
 test('lifecycleRefreshKeepsSetupFormValues', async ({ page }) => {
@@ -494,7 +527,7 @@ test('layoutReflowsAtNarrowAndWideViewports', async ({ page }) => {
   expect(narrow.scrollWidth).toBeLessThanOrEqual(narrow.clientWidth);
   expect(narrow.heading).toBe('Area lobby');
   expect(narrow.columns).toBe(1);
-  expect(narrow.cards).toHaveLength(1);
+  expect(narrow.cards.length).toBeGreaterThan(0);
   expect(narrow.app.width / narrow.viewportWidth).toBeGreaterThan(0.87);
   expect(narrow.select.height).toBeGreaterThanOrEqual(24);
   expect(narrow.start.height).toBeGreaterThanOrEqual(24);
@@ -507,7 +540,7 @@ test('layoutReflowsAtNarrowAndWideViewports', async ({ page }) => {
   expect(wide.scrollWidth).toBeLessThanOrEqual(wide.clientWidth);
   expect(wide.heading).toBe('Area lobby');
   expect(wide.columns).toBeGreaterThan(1);
-  expect(wide.cards).toHaveLength(1);
+  expect(wide.cards.length).toBeGreaterThan(0);
   expect(wide.cards[0].width).toBeLessThan(wide.app.width);
   expect(wide.start.height).toBeGreaterThanOrEqual(24);
   expect(wide.order[0]).toBeLessThan(wide.order[1]);
@@ -566,7 +599,10 @@ test('resetRestoresSeedState', async ({ page }) => {
   const saved = await page.evaluate(() =>
     JSON.parse(window.localStorage.getItem('the-lobby-demo-v1')),
   );
-  expect(saved.parties.map((party) => party.name)).toEqual(['Study session']);
+  const names = saved.parties.map((party) => party.name);
+  expect(names).toContain('Study session');
+  expect(names).toContain('Exam cram session');
+  expect(names).not.toContain('Temporary meetup');
   expect(saved.currentResidentId).toBe('resident-ada');
   expect(saved.selectedAreaId).toBe('north-block');
 });

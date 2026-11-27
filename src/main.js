@@ -23,7 +23,13 @@ let warning = loaded.warning;
 let notice = '';
 
 // Screen state is in memory only; the domain data is what persists.
-const ui = { screen: 'demo-start', mode: 'free', activePartyId: null, guidedStep: 0 };
+const ui = {
+  screen: 'demo-start',
+  mode: 'free',
+  activePartyId: null,
+  guidedStep: 0,
+  demoOpen: false,
+};
 
 const status = document.createElement('p');
 status.className = 'app-status';
@@ -157,6 +163,7 @@ root.addEventListener('click', (event) => {
     ui.screen = 'demo-start';
     ui.activePartyId = null;
     ui.guidedStep = 0;
+    ui.demoOpen = false;
     render();
   } else if (action === 'start-party') {
     notice = '';
@@ -229,6 +236,16 @@ root.addEventListener('change', (event) => {
     root.querySelector('#role-select')?.focus();
   }
 });
+
+// Remembers whether the demo settings menu is open, so a re-render keeps it as the user left it.
+// toggle does not bubble, so listen in the capture phase.
+root.addEventListener(
+  'toggle',
+  (event) => {
+    if (event.target.matches?.('details.demo-menu')) ui.demoOpen = event.target.open;
+  },
+  true,
+);
 
 root.addEventListener('input', (event) => {
   const form = event.target.closest('form[data-form="party-setup"]');
