@@ -14,8 +14,12 @@
 - Parties belong to a preconfigured target area, such as a residence block; do not add friend-group or area-management flows.
 - Include both **Guided walkthrough** and **Explore freely** modes using the same sample data.
 - Party setup collects target area, name, place, and a future meetup time; the host starts as **In**.
-- A resident in the selected area can join an Open party once; provide **In**, **On the way**, and **Here** statuses.
+- Any known resident can join an Open party from any area; the lobby area filter only changes which parties are shown. Provide **In**, **On the way**, and **Here** statuses.
 - Display sample commute estimates before joining and beside **On the way** status; never present estimates as live GPS data.
+- Show current attendee names and statuses, a route cue from the resident's home area to the meetup place, and the sample commute estimate directly on each party card.
+- Let residents join or leave from a party card and immediately refresh its attendee count, attendee list, and action label.
+- After joining, set the resident to **In** and show **In** as the selected status control.
+- Show one polite, top-of-page toast for visible state changes: create, join, leave, status, area filter, role switch, reset, and automatic completion. Keep it in document flow so it does not obscure content or focus.
 - Keep Open parties in browser storage after navigation and refresh on the same device. No server, account, cross-device synchronization, live notification, calendar, or map integration.
 - After at least one guest joins, end a party when all attendees, including the host, are **Here**. If no guest joins, end it after its scheduled time passes.
 - Use **WCAG 2.2 Level AA** as the conformance target across all pages and complete flows. Evaluate every applicable Level A and AA criterion with automated and manual checks before claiming conformance.
@@ -146,11 +150,16 @@ Represent `State` as `{ areas, residents, parties, selectedAreaId, currentReside
 
 ### Task 5: Complete join, status, and party lifecycle interactions
 
-**Files:** Modify `src/views.js`, `src/main.js`, `src/domain.js`, `src/storage.js`, and `tests/app.spec.js`.
+**Files:** Modify `src/views.js`, `src/main.js`, `src/domain.js`, `src/storage.js`, `src/styles.css`, and `tests/app.spec.js`.
 
 - [ ] Add `residentCanJoinAndSeeEta`, `hostCanLeaveAndPartyRemainsJoinable`, `attendeesCanMarkHereToEndParty`, `duplicateJoinIsBlocked`, and `endedPartyCannotBeJoined` to `tests/app.spec.js`. For Goal D, create as host, return to Lobby, reload, switch to the resident role, and join the still-Open party.
 - [ ] Run the new cases. Expected: they fail because party details, role switching, and status actions are incomplete.
 - [ ] Render party details with a pre-join invitation state and one clear **Join** action. Show the joining resident's sample commute estimate before the action. Use native buttons for all actions and text labels alongside status color.
+- [ ] On each lobby card, show current attendees with their text-labeled statuses, a route cue from the resident's home area to the meetup place, and the sample commute estimate. Keep the estimate explicitly sample-only and do not imply live location.
+- [ ] Add **Join party** / **Leave party** actions to the card. After either action, immediately update the attendee count, names, statuses, and action without opening details; keep **View details** available.
+- [ ] When a resident joins, make **In** the initial status and visually/programmatically mark its status button selected with `aria-pressed="true"`.
+- [ ] Position the shared polite status toast at the top of the page. Announce creation, join/leave, status, area filter, role switch, reset, and automatic lifecycle changes; keep it in normal flow so it cannot cover focused content.
+- [ ] Add `lobbyCardJoinAndLeaveUpdateImmediatelyWithTopToast`; assert attendee count/list and button changes, plus that the toast appears above the page heading. Extend status tests to verify **In** selection and toasts for subsequent status changes.
 - [ ] Add an accessible demo role selector for the host and second resident. Switching roles changes `currentResidentId` and returns to the Area Lobby without changing party data.
 - [ ] On join, add the resident once, display attendees and their text-labeled statuses, and show ETA beside each **On the way** status. Keep ended parties readable but non-joinable.
 - [ ] Connect status controls to `updateStatus`; announce meaningful changes through the single polite status region. Recompute lifecycle after each update and refresh.
@@ -177,6 +186,7 @@ Represent `State` as `{ areas, residents, parties, selectedAreaId, currentReside
 - [ ] Add a small CSS token set for page width, spacing, type scale, borders, focus ring, and semantic status colors. Choose colors only after checking text and control contrast; do not add remote fonts or decorative assets. Preserve visible `:focus-visible` indicators and aim for 24-by-24 CSS-pixel minimum targets, with larger controls on coarse pointers where practical.
 - [ ] Use one-column party and form layouts on narrow screens and a centered, well-spaced layout on wider screens. Let action rows wrap when space is tight, and keep the task order and primary actions unchanged.
 - [ ] Make party cards, area controls, status labels, and primary actions visually distinct. Use text labels alongside state color, visible focus, and brief state transitions.
+- [ ] Style party-card route context, attendee rows, selected status controls, and the top toast so updated state is clear without color alone.
 - [ ] Add `@media (prefers-reduced-motion: reduce)` to remove nonessential transitions. Ensure 320 CSS-pixel reflow and 200% text resize retain all controls and content; fix overflow at its source rather than clipping it or relying on fixed-height content containers.
 - [ ] Add browser checks `layoutReflowsAtNarrowAndWideViewports` at 320 CSS pixels and 1280 CSS pixels, and `reducedMotionRemovesTransitions` using reduced-motion emulation.
 - [ ] Run those checks. Expected: they fail until responsive and reduced-motion styles are applied.
@@ -191,6 +201,7 @@ Represent `State` as `{ areas, residents, parties, selectedAreaId, currentReside
 - [ ] Add `test:a11y` as `playwright test --grep @a11y`. Add axe scans tagged `@a11y` for demo start, Area Lobby, setup with errors, pre-join details, joined details, guided prompt, and ended state. Configure axe with `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, and `wcag22aa` tags; manually check criteria the automated rules do not cover, including WCAG 2.2 target sizing.
 - [ ] Run `npm run test:a11y`. Expected: no unresolved serious or critical automated violations; manually review any remaining findings.
 - [ ] Complete the checklist manually with keyboard-only use, a representative screen reader, visible/unobscured focus, form errors and announcements, contrast, target size/spacing, 200% text resize, 320 CSS-pixel reflow, orientation, and reduced motion. Record evidence; do not claim full conformance until every applicable criterion passes.
+- [ ] Verify the toast remains visible at the top without covering focused content, is announced once, and appears after each listed visible state change. Verify card join/leave and attendee updates are usable by keyboard and assistive technology.
 - [ ] Walk through Goal C by recording setup/join completion, taps, and time and comparing with the equivalent group-chat task; Goal D by joining after the host leaves; and Goal E by asking whether the ETA changed the join decision. Record observations outside the app; add no analytics.
 - [ ] Run `npm run build`, `npm test`, and `npm run test:a11y`. Expected: production build and automated suites pass, with the manual WCAG checklist completed before describing the prototype as conformant.
 - [ ] Commit as `docs: record prototype accessibility and study checks`.

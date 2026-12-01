@@ -74,8 +74,9 @@ function appendDetail(list, term, description) {
   list.append(el('dt', null, term), detail);
 }
 
-function renderPartyCard(state, party, areaName) {
+function renderPartyCard(state, party, areaName, homeAreaName) {
   const article = el('article', 'party-card');
+  article.dataset.partyId = party.id;
   const titleId = `party-${party.id}-title`;
   article.setAttribute('aria-labelledby', titleId);
 
@@ -98,13 +99,47 @@ function renderPartyCard(state, party, areaName) {
   const resident = state.residents.find((item) => item.id === state.currentResidentId);
   const eta = commuteMinutes(resident, party.areaId);
   const estimate = eta !== null
-    ? `Estimate: ${eta} min commute`
+    ? `Estimate: ${eta} min commute from ${homeAreaName} (sample, not live location data)`
     : 'Estimate unavailable';
+  const route = el('p', 'party-route');
+  const destination = areaName === homeAreaName ? party.place : `${areaName} · ${party.place}`;
+  route.append(
+    el('span', null, `${homeAreaName} `),
+    el('span', 'route-arrow', '→'),
+    el('strong', null, ` ${destination}`),
+  );
+
+  const attendees = el('ul', 'card-attendees');
+  attendees.setAttribute('aria-label', 'Current attendees');
+  for (const item of party.attendees) {
+    const name = state.residents.find((entry) => entry.id === item.residentId)?.name ?? 'Unknown resident';
+    const row = el('li');
+    row.append(el('span', null, name), statusBadge(item.status));
+    attendees.append(row);
+  }
+  if (party.attendees.length === 0) attendees.append(el('li', null, 'No one has joined yet.'));
 
   const open = actionButton('open-party', 'View details');
   open.dataset.partyId = party.id;
 
-  article.append(title, details, el('p', 'party-estimate', estimate), open);
+  const attending = party.attendees.some((item) => item.residentId === state.currentResidentId);
+  const attendanceAction = actionButton(
+    attending ? 'leave-party' : 'join-party',
+    attending ? 'Leave party' : 'Join party',
+    attending ? 'danger' : 'primary',
+  );
+  attendanceAction.dataset.partyId = party.id;
+
+  article.append(
+    title,
+    details,
+    route,
+    el('p', 'party-estimate', estimate),
+    el('h3', 'card-attendees-heading', 'Who’s in'),
+    attendees,
+    attendanceAction,
+    open,
+  );
   return article;
 }
 
@@ -271,7 +306,9 @@ export function renderAreaLobby(state, ui) {
   if (parties.length === 0) {
     list.append(el('p', 'empty-state', emptyText));
   } else {
-    for (const party of parties) list.append(renderPartyCard(state, party, areaNameOf(party.areaId)));
+    for (const party of parties) {
+      list.append(renderPartyCard(state, party, areaNameOf(party.areaId), homeAreaName));
+    }
   }
 
   const listHint = showOther
@@ -407,6 +444,8 @@ export function renderPartyDetails(state, partyId, ui) {
     for (const value of ['In', 'On the way', 'Here']) {
       const button = actionButton('set-status', value);
       button.dataset.status = value;
+      button.setAttribute('aria-pressed', String(attendee.status === value));
+      if (attendee.status === value) button.classList.add('is-selected');
       controls.append(button);
     }
     fragment.append(controls, actionButton('leave-party', 'Leave party', 'danger'));

@@ -30,17 +30,19 @@ async function scanForViolations(page, label) {
   ).toEqual([]);
 }
 
-function localMeetup(offsetMinutes) {
-  const date = new Date(Date.now() + offsetMinutes * 60_000);
-  const pad = (value) => String(value).padStart(2, '0');
-  return {
-    date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
-    time: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
-  };
+async function localMeetup(page, offsetMinutes) {
+  return page.evaluate((minutes) => {
+    const date = new Date(Date.now() + minutes * 60_000);
+    const pad = (value) => String(value).padStart(2, '0');
+    return {
+      date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+      time: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
+    };
+  }, offsetMinutes);
 }
 
 async function fillMeetup(page, offsetMinutes) {
-  const meetup = localMeetup(offsetMinutes);
+  const meetup = await localMeetup(page, offsetMinutes);
   await page.getByLabel('Meetup date').fill(meetup.date);
   await page.getByLabel('Meetup time').fill(meetup.time);
   return meetup;
@@ -68,6 +70,7 @@ async function openDemoSettings(page) {
 async function switchDemoRole(page, name) {
   await openDemoSettings(page);
   await page.getByLabel('Demo role').selectOption({ label: name });
+  await expect(page.getByRole('status')).toContainText(`Demo role: now acting as ${name}.`);
 }
 
 async function openPartyDetails(page, name) {
@@ -102,17 +105,47 @@ test('exploreModeShowsAreaParties', async ({ page }) => {
   await expect(card).toContainText('Open');
   await expect(card).toContainText('1 attendee');
   await expect(card).toContainText('Estimate: 8 min commute');
+  await expect(card.getByText('North Residence Block → Block lounge')).toBeVisible();
+  await expect(card.getByRole('list', { name: 'Current attendees' })).toContainText('Ada');
+  await expect(card.getByRole('list', { name: 'Current attendees' })).toContainText('In');
+  await expect(card.getByRole('button', { name: 'Leave party' })).toBeVisible();
 
   await page.getByLabel('Area', { exact: true }).selectOption('student-union');
+  await expect(page.getByRole('status')).toHaveText('Showing parties in Student Union.');
   await expect(page.getByRole('article', { name: 'Study session' })).toHaveCount(0);
   await expect(page.getByRole('article', { name: 'Board game night' })).toBeVisible();
 
   await page.getByLabel('Area', { exact: true }).selectOption('north-block');
+  await expect(page.getByRole('status')).toHaveText('Showing parties in North Residence Block.');
   await expect(page.getByRole('article', { name: 'Study session' })).toBeVisible();
   await expect(page.getByRole('article', { name: 'Board game night' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Start a Party' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Start a party' })).toBeVisible();
+});
+
+test('lobbyCardJoinAndLeaveUpdateImmediatelyWithTopToast', async ({ page }) => {
+  await openLobby(page);
+  await switchDemoRole(page, 'Li');
+
+  const card = page.getByRole('article', { name: 'Study session' });
+  await expect(card).toContainText('1 attendee');
+  await card.getByRole('button', { name: 'Join party' }).click();
+
+  await expect(card).toContainText('2 attendees');
+  await expect(card.getByRole('list', { name: 'Current attendees' })).toContainText('Li');
+  await expect(card.getByRole('button', { name: 'Leave party' })).toBeFocused();
+  const toast = page.getByRole('status');
+  await expect(toast).toHaveText('You joined "Study session".');
+  const toastTop = await toast.evaluate((node) => node.getBoundingClientRect().top);
+  expect(toastTop).toBeGreaterThanOrEqual(0);
+  expect(toastTop).toBeLessThanOrEqual(32);
+
+  await card.getByRole('button', { name: 'Leave party' }).click();
+  await expect(card).toContainText('1 attendee');
+  await expect(card.getByRole('list', { name: 'Current attendees' })).not.toContainText('Li');
+  await expect(card.getByRole('button', { name: 'Join party' })).toBeFocused();
+  await expect(toast).toHaveText(/You left "Study session"/);
 });
 
 test('allAreasShowsEveryOpenPartyInDateOrder', async ({ page }) => {
@@ -153,6 +186,8 @@ test('residentCanJoinPartyInAnotherArea', async ({ page }) => {
   await page.getByRole('button', { name: 'Join party' }).click();
 
   await expect(page.getByRole('status')).toContainText('You joined "Board game night".');
+  await expect(page.getByRole('group', { name: 'Your status' }).getByRole('button', { name: 'In' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('group', { name: 'Your status' }).getByRole('button', { name: 'In' })).toBeFocused();
   await expect(page.getByRole('list', { name: 'Attendees' })).toContainText('Li');
 });
 
@@ -324,7 +359,7 @@ test('editingDateClearsStaleTimeError', async ({ page }) => {
   );
 
   // A future date makes the unchanged time part of a future datetime.
-  const futureDate = localMeetup(24 * 60).date;
+  const futureDate = (await localMeetup(page, 24 * 60)).date;
   await page.getByLabel('Meetup date').fill(futureDate);
 
   await expect(page.locator('#setup-time-error')).toHaveText('');
@@ -409,6 +444,9 @@ test('residentCanJoinAndSeeEta', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Join party' }).click();
   await expect(page.getByRole('status')).toContainText('You joined');
+  const inStatus = page.getByRole('group', { name: 'Your status' }).getByRole('button', { name: 'In' });
+  await expect(inStatus).toHaveAttribute('aria-pressed', 'true');
+  await expect(inStatus).toBeFocused();
 
   const attendees = page.getByRole('list', { name: 'Attendees' });
   await expect(attendees.getByRole('listitem')).toHaveCount(2);
@@ -422,6 +460,9 @@ test('residentCanJoinAndSeeEta', async ({ page }) => {
     .getByRole('button', { name: 'On the way' })
     .click();
   await expect(page.getByRole('status')).toContainText('Status set to On the way.');
+  const onTheWay = page.getByRole('group', { name: 'Your status' }).getByRole('button', { name: 'On the way' });
+  await expect(onTheWay).toHaveAttribute('aria-pressed', 'true');
+  await expect(onTheWay).toBeFocused();
 
   const liItem = attendees.getByRole('listitem').filter({ hasText: 'Li' });
   await expect(liItem).toContainText('On the way');

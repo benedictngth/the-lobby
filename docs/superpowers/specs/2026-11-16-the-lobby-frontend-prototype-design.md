@@ -17,9 +17,9 @@ The user's product direction is to scope parties to a targeted area (for example
 ## Main interaction flow
 
 1. **Choose an area.** The Area Lobby shows active parties for a selected, preconfigured area. A small sample set of areas lets a participant switch the context without location permissions.
-2. **Scan active parties.** Each party card shows its name, place, time, Open state, attendee count, and a sample commute estimate relevant to deciding whether to join.
+2. **Scan active parties.** Each party card shows its name, place, time, Open state, attendee count, current attendee names and statuses, a route cue from the resident's home area to the meetup place, and a sample commute estimate. A resident can join or leave directly from the card; its count, attendee list, and action update immediately.
 3. **Set up a party.** The host selects a target area, enters a party name, place, and future time, reviews the details, and starts the party. The host is added with status **In**. The party becomes visible to residents in the selected area.
-4. **Join a party.** A resident opens a party card or in-app invitation, reviews its details and attendees, sees a sample commute estimate, and joins with one action. The resident is added with status **In**.
+4. **Join a party.** A resident can join from the card or open details first, review the attendees and sample commute estimate, and join with one action. The resident is added with status **In**, which is selected in the status controls.
 5. **Share progress.** Each attendee can update their own status to **On the way** or **Here**. An estimated commute time appears beside each **On the way** status. Estimates are sample data, not live tracking.
 6. **Keep the party available.** Navigating away, refreshing, or closing the host view does not close an Open party. Other residents can still find and join it while it is Open.
 7. **Finish automatically.** After at least one guest has joined, the party leaves the active list once every attendee, including the host, marks **Here**. If no guest joins, the party stays open until its scheduled time passes.
@@ -33,7 +33,7 @@ The user's product direction is to scope parties to a targeted area (for example
 - **In-app invitation:** a focused party summary with a Join action. No push notification or external messaging integration is required.
 - **Ended state:** explains that a party is no longer joinable and returns the person to the Area Lobby.
 
-The visual priority is the party list, the setup and join actions, and the status/commute display. Profiles, group settings, notification preferences, chat, time polls, calendar integration, and live maps or GPS are out of scope. The interface should work at mobile and desktop widths and support keyboard and assistive technology use.
+The visual priority is the party list, the setup and join actions, and the status/commute display. Profiles, group settings, notification preferences, chat, time polls, calendar integration, and live maps or GPS are out of scope. The interface should work at mobile and desktop widths and support keyboard and assistive technology use. Show a toast at the top of the page for meaningful visible state changes, including party creation, joining, leaving, status updates, area filtering, role switching, reset, and automatic party completion. Use one polite status announcement; keep the toast in document flow so it does not cover content or focus.
 
 ## Visual direction
 
@@ -61,7 +61,7 @@ Use a small set of realistic sample areas, residents, places, parties, statuses,
 
 Because browser storage cannot synchronize real users across devices, sessions use a host and a second resident as separate local test roles. This supports both moderated demonstrations and independent exploration; it is a prototype/testing aid, not a user-facing account feature. The implementation should clearly present simulated commute estimates and should not imply GPS accuracy.
 
-Validate required fields and ensure the party time is in the future. Show errors beside the relevant fields, preserve entered values on validation failure, prevent duplicate joins, and make ended parties non-joinable. Give immediate confirmation after starting, joining, or changing status. No loading state is needed for the local sample data.
+Validate required fields and ensure the party time is in the future. Show errors beside the relevant fields, preserve entered values on validation failure, prevent duplicate joins, and make ended parties non-joinable. Keep party cards synchronized immediately after membership or status changes. Show attendees and text-labeled statuses on each card, plus a route cue and explicitly sample-only commute estimate from the resident's home area. Give immediate top-of-page toast feedback after visible state changes. No loading state is needed for the local sample data.
 
 ## Usability evaluation
 
@@ -79,6 +79,8 @@ An observer records task outcomes and comments. No analytics or participant trac
 - The create/join path exposes only the information needed to make the meetup and join decisions.
 - A host leaving the view does not remove or close an Open party.
 - Area scope, Open state, attendee statuses, and commute estimates are understandable without relying on color alone.
+- Party cards expose attendee and location context for join decisions and reflect joins/leaves immediately.
+- Important visible state changes are confirmed by a top-of-page toast that is also announced to assistive technology.
 - The party completes automatically after all attendees arrive, while an unjoined party remains available until its scheduled time passes.
 
 ## Assumptions and limits

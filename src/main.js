@@ -34,8 +34,10 @@ const ui = {
 };
 
 const status = document.createElement('p');
-status.className = 'app-status';
+status.className = 'app-toast';
 status.setAttribute('role', 'status');
+status.setAttribute('aria-live', 'polite');
+status.setAttribute('aria-atomic', 'true');
 
 const FIELDS = {
   areaId: 'setup-area',
@@ -73,7 +75,7 @@ function render() {
   if (heading) heading.after(guided);
   else fragment.append(guided);
 
-  root.replaceChildren(fragment, status);
+  root.replaceChildren(status, fragment);
 
   const message = warning || notice;
   if (status.textContent !== message) status.textContent = message;
@@ -94,6 +96,13 @@ function persist(nextState) {
   state = nextState;
   warning = saveState(state).warning;
   return state;
+}
+
+function focusPartyAction(partyId, action) {
+  const card = [...root.querySelectorAll('.party-card')].find(
+    (item) => item.dataset.partyId === partyId,
+  );
+  card?.querySelector(`[data-action="${action}"]`)?.focus();
 }
 
 function lifecycleNotice(previous, next) {
@@ -152,7 +161,8 @@ function setFieldError(form, field, message) {
 }
 
 root.addEventListener('click', (event) => {
-  const action = event.target.closest('[data-action]')?.dataset.action;
+  const control = event.target.closest('[data-action]');
+  const action = control?.dataset.action;
   if (!action) return;
 
   if (action === 'explore' || action === 'guided') {
@@ -162,6 +172,7 @@ root.addEventListener('click', (event) => {
     ui.screen = 'area-lobby';
     render();
   } else if (action === 'guided-next') {
+    notice = 'Walkthrough step skipped.';
     advanceGuided(ui.guidedStep);
     render();
     root.querySelector('.guided-prompt')?.focus();
@@ -187,10 +198,12 @@ root.addEventListener('click', (event) => {
     render();
     root.querySelector('h1')?.focus();
   } else if (action === 'join-party') {
-    const party = state.parties.find((item) => item.id === ui.activePartyId);
+    const partyId = control.dataset.partyId ?? ui.activePartyId;
+    const fromCard = Boolean(control.closest('.party-card'));
+    const party = state.parties.find((item) => item.id === partyId);
     const { state: nextState, result } = joinParty(
       state,
-      ui.activePartyId,
+      partyId,
       state.currentResidentId,
     );
 
@@ -205,15 +218,20 @@ root.addEventListener('click', (event) => {
       notice = 'This party has ended.';
     }
 
-    advanceLifecycle();
+    const ended = advanceLifecycle();
+    if (ended) notice += ` ${ended}`;
     if (result === 'joined') advanceGuided(2);
     render();
-    root.querySelector('h1')?.focus();
+    if (fromCard) focusPartyAction(partyId, 'leave-party');
+    else if (result === 'joined') root.querySelector('[data-status="In"]')?.focus();
+    else root.querySelector('h1')?.focus();
   } else if (action === 'leave-party') {
-    const party = state.parties.find((item) => item.id === ui.activePartyId);
+    const partyId = control.dataset.partyId ?? ui.activePartyId;
+    const fromCard = Boolean(control.closest('.party-card'));
+    const party = state.parties.find((item) => item.id === partyId);
     const { state: nextState, result } = leaveParty(
       state,
-      ui.activePartyId,
+      partyId,
       state.currentResidentId,
     );
 
@@ -226,9 +244,11 @@ root.addEventListener('click', (event) => {
       notice = 'This party has ended.';
     }
 
-    advanceLifecycle();
+    const ended = advanceLifecycle();
+    if (ended) notice += ` ${ended}`;
     render();
-    root.querySelector('h1')?.focus();
+    if (fromCard) focusPartyAction(partyId, 'join-party');
+    else root.querySelector('h1')?.focus();
   } else if (action === 'set-status') {
     const value = event.target.closest('[data-status]')?.dataset.status;
     persist(updateStatus(state, ui.activePartyId, state.currentResidentId, value));
@@ -238,7 +258,9 @@ root.addEventListener('click', (event) => {
     const party = state.parties.find((item) => item.id === ui.activePartyId);
     if (party?.status === 'Ended') advanceGuided(5);
     render();
-    root.querySelector('h1')?.focus();
+    const selectedStatus = root.querySelector(`[data-status="${CSS.escape(value)}"]`);
+    if (selectedStatus) selectedStatus.focus();
+    else root.querySelector('h1')?.focus();
   } else if (action === 'back-to-lobby') {
     notice = '';
     ui.activePartyId = null;
@@ -263,6 +285,12 @@ root.addEventListener('change', (event) => {
     else setFieldError(form, 'otherArea', '');
   } else if (action === 'filter-area') {
     state = { ...state, selectedAreaId: event.target.value };
+    const selected = event.target.selectedOptions[0]?.textContent ?? 'selected area';
+    notice = selected === 'All areas'
+      ? 'Showing parties from all areas.'
+      : selected === 'Other areas'
+        ? 'Showing parties outside your home area.'
+        : `Showing parties in ${selected}.`;
     render();
     root.querySelector('#area-select')?.focus();
   } else if (action === 'switch-role') {
