@@ -17,3 +17,10 @@ The approved interaction design and usability goals are in [the frontend prototy
 ## Run locally
 
 Requires Node 22.12 or newer (pinned by `@axe-core/playwright` in the lockfile). Then run `npm install` and `npm run dev`.
+
+## Tests
+
+- `npm run test:unit` checks domain logic and storage with Node.
+- `npm run test:e2e` runs all Playwright browser tests, including accessibility.
+- `npm run test:a11y` runs only the Playwright tests tagged `@a11y`.
+- `npm test` runs the unit suite followed by the full browser suite.
